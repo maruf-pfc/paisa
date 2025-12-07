@@ -1,0 +1,2 @@
+# paisa
+A modern, open-source personal finance tracker
