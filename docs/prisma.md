@@ -1,15 +1,15 @@
-# 📘 **Prisma Documentation — Full Guide for Backend (NestJS + PostgreSQL)**
+# 📘 **Prisma Documentation — Full Guide for Backend (NestJS + PostgreSQL + Prisma 7)**
 
-Prisma is a next-generation ORM for Node.js and TypeScript.
+Prisma ORM (v7+) uses a postgresql driver adapter (`@prisma/adapter-pg`) and a new configuration workflow.
 This document explains:
 
 - How Prisma works in this project
 - Folder structure
-- All important commands
-- How migrations work
-- How Prisma connects to PostgreSQL
-- How to use Prisma inside NestJS
-- Best practices for schema design
+- All Prisma commands
+- Migrations
+- Database configuration
+- Using Prisma inside NestJS
+- Best practices
 
 ## 📂 **Project Folder Structure (Backend)**
 
@@ -32,57 +32,60 @@ apps/server/
 
 # 🧩 **How Prisma Works in This Project**
 
-1. **schema.prisma**
+### 1. `schema.prisma`
 
-   - Defines database models
-   - Defines enums
-   - Defines relations
-   - Defines provider type (PostgreSQL)
+Defines:
 
-2. **prisma.config.ts**
+- Models
+- Enums
+- Database relationships
+- Database provider
 
-   - Defines connection URL (DATABASE_URL)
-   - Defines migrations directory
-   - Defines schema location
+### 2. `prisma.config.ts`
 
-3. **Prisma Client**
+Defines:
 
-   - Auto-generated TypeScript ORM
-   - Used inside NestJS service classes
+- Schema path
+- Migration path
+- Datasource URL (from `.env`)
 
-4. **Migrations**
+### 3. Prisma Client (generated)
 
-   - Prisma generates SQL migration files
-   - Stores history inside `prisma/migrations`
-   - Applies schema changes to PostgreSQL
+- Type-safe database ORM
+- Imported inside NestJS services
+- Constructed with a PostgreSQL adapter
 
-## 🔧 **Installation & Initialization**
+### 4. Migrations
 
-### 1. Install Prisma & Client
+- Prisma generates SQL migration files
+- Stored under `prisma/migrations`
+- Applied with `prisma migrate`
+
+# 🔧 **Installation & Initialization**
+
+### Install Prisma, Client and Postgres Adapter
 
 ```bash
-pnpm add prisma @prisma/client
+pnpm add prisma @prisma/client @prisma/adapter-pg dotenv
 ```
 
-## 2. Initialize Prisma
+### Initialize Prisma
 
 ```bash
 pnpm prisma init
 ```
 
-If for some reason the client is not generated:
+If Prisma Client is not generated:
 
 ```bash
 pnpm prisma generate
 ```
 
-## 🌐 **Database Configuration**
-
-Prisma uses the `.env` file for database connection.
+# 🌐 **Database Configuration (.env)**
 
 Create or update:
 
-```bash
+```
 apps/server/.env
 ```
 
@@ -92,20 +95,7 @@ Add:
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/financedb?schema=public"
 ```
 
-Breakdown:
-
-| Part     | Value     |
-| -------- | --------- |
-| Username | postgres  |
-| Password | postgres  |
-| Host     | localhost |
-| Port     | 5432      |
-| Database | financedb |
-| Schema   | public    |
-
-## 🧾 **Prisma Config (prisma.config.ts)**
-
-This file is required in Prisma v5.14+ / v6 / v7.
+# 🧾 **Prisma Config (prisma.config.ts)**
 
 ```ts
 import "dotenv/config";
@@ -122,13 +112,13 @@ export default defineConfig({
 });
 ```
 
-## 🧱 **Prisma Schema (`schema.prisma`)**
+# 🧱 **Prisma Schema (`schema.prisma`)**
 
-Example (your finance tracker schema):
+Example (Finance Tracker Models):
 
 ```prisma
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
   output   = "../generated/prisma"
 }
 
@@ -204,38 +194,52 @@ enum CategoryType {
 }
 ```
 
-## 🚀 **Prisma Commands (Cheat Sheet)**
+# 🚀 **Prisma Commands (Cheat Sheet)**
 
-| Command                               | Purpose                                    |
-| ------------------------------------- | ------------------------------------------ |
-| `pnpm prisma init`                    | Initialize Prisma (prisma folder + schema) |
-| `pnpm prisma generate`                | Generate Prisma Client                     |
-| `pnpm prisma format`                  | Format schema.prisma                       |
-| `pnpm prisma validate`                | Validate schema + config                   |
-| `pnpm prisma migrate dev --name init` | Apply migrations in dev                    |
-| `pnpm prisma migrate dev`             | Apply changes after updating schema        |
-| `pnpm prisma migrate reset`           | Reset DB + reapply migrations              |
-| `pnpm prisma studio`                  | GUI editor for your database               |
-| `pnpm prisma db pull`                 | Import existing DB schema                  |
-| `pnpm prisma db push`                 | Push schema to DB without migrations       |
+| Command                                        | Purpose                                 |
+| ---------------------------------------------- | --------------------------------------- |
+| `pnpm prisma init`                             | Initialize Prisma                       |
+| `pnpm prisma generate`                         | Generate Prisma Client                  |
+| `pnpm prisma format`                           | Format schema.prisma                    |
+| `pnpm prisma validate`                         | Validate config + schema                |
+| `pnpm prisma migrate dev --name init`          | Apply initial schema migration          |
+| `pnpm prisma migrate dev`                      | Apply new schema changes                |
+| `pnpm prisma migrate reset`                    | Reset DB and reapply migrations         |
+| `pnpm prisma studio --config prisma.config.ts` | Launch Prisma Studio                    |
+| `pnpm prisma db pull`                          | Pull schema from existing database      |
+| `pnpm prisma db push`                          | Push schema to database (no migrations) |
 
-## 🔌 **Using Prisma Client Inside NestJS**
+# 🔌 **Using Prisma Client Inside NestJS (Prisma 7)**
 
-### Step 1 — Create PrismaService
+## Step 1 — Install PostgreSQL Driver Adapter
+
+```bash
+pnpm add @prisma/adapter-pg
+```
+
+## Step 2 — Create PrismaService (Adapter-based PrismaClient)
+
+`apps/server/src/prisma/prisma.service.ts`
 
 ```ts
-import { Injectable, OnModuleInit } from "@nestjs/common";
-import { PrismaClient } from "@prisma/client";
+import { Injectable } from "@nestjs/common";
+import { PrismaClient } from "../../generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit {
-  async onModuleInit() {
-    await this.$connect();
+export class PrismaService extends PrismaClient {
+  constructor() {
+    const connectionString = process.env.DATABASE_URL!;
+    const adapter = new PrismaPg({ connectionString });
+
+    super({ adapter });
   }
 }
 ```
 
-## Step 2 — Create PrismaModule
+## Step 3 — Create PrismaModule
+
+`apps/server/src/prisma/prisma.module.ts`
 
 ```ts
 import { Global, Module } from "@nestjs/common";
@@ -249,7 +253,7 @@ import { PrismaService } from "./prisma.service";
 export class PrismaModule {}
 ```
 
-## Step 3 — Import in AppModule
+## Step 4 — Import PrismaModule in AppModule
 
 ```ts
 @Module({
@@ -258,23 +262,23 @@ export class PrismaModule {}
 export class AppModule {}
 ```
 
-## Step 4 — Use Prisma in Service
+## Step 5 — Use Prisma in Any NestJS Service
 
 ```ts
 constructor(private prisma: PrismaService) {}
 
-async getUsers() {
+findUsers() {
   return this.prisma.user.findMany();
 }
 ```
 
-## 🧪 **Testing Connectivity**
+# 🧪 **Testing Connectivity**
 
-Create a quick test file:
+Create:
 
 ```ts
-const user = await prisma.user.findMany();
-console.log(user);
+const users = await prisma.user.findMany();
+console.log(users);
 ```
 
 Run:
@@ -283,59 +287,29 @@ Run:
 pnpm ts-node test.ts
 ```
 
-## 🛠 **Best Practices**
+# 🛠 **Best Practices**
 
-✔ 1. Always run `prisma format` before migrations
-✔ 2. Avoid direct writes in controllers
-✔ 3. Wrap Prisma calls inside service methods
-✔ 4. Use DTOs for validation
-✔ 5. Use transactions for multi-step operations
+- Run `prisma format` before migrations
+- Query only inside services, not controllers
+- Use DTOs + ValidationPipe
+- Use transactions for multi-step DB operations
+- Commit migration files to Git
+- Keep schema models small and clean
 
-Example:
+Example transaction:
 
 ```ts
 await this.prisma.$transaction([
-  this.prisma.account.update(...),
+  this.prisma.budget.update(...),
   this.prisma.transaction.create(...),
 ]);
 ```
 
-## 🧱 **Database Migrations Workflow**
-
-1. Modify `schema.prisma`
-2. Run:
-
-```bash
-pnpm prisma migrate dev --name update
-```
-
-3. Prisma generates SQL files under:
-
-```bash
-prisma/migrations/xxxx_update/
-```
-
-4. These files are committed to Git for team collaboration.
-
-## 🖥 **Prisma Studio (GUI)**
-
-Start GUI:
-
-```bash
-pnpm prisma studio
-```
-
-- View data
-- Edit users
-- Add categories
-- Debug DB problems
-
-## 🎉 **Documentation Complete**
+# 🎉 **Documentation Complete**
 
 Your Prisma setup is now:
 
-✔ Modern (2024 standard)
-✔ Compatible with Prisma v5.15+ / v6 / v7
-✔ Organized for a monorepo
-✔ Configured properly for NestJS
-✔ Fully production-ready
+✔ Fully aligned with Prisma 7 adapter-based architecture
+✔ Configured cleanly for NestJS
+✔ Uses Postgres via `@prisma/adapter-pg`
+✔ Production-ready
